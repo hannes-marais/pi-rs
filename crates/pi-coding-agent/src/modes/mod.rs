@@ -1,6 +1,7 @@
 //! Port of `packages/coding-agent/src/modes/index.ts`.
 
 pub mod interactive;
+pub mod acp;
 pub mod json_event;
 pub mod print_mode;
 pub mod rpc;

@@ -140,7 +140,7 @@ fn is_truthy_env_flag(value: Option<&str>) -> bool {
 
 fn resolve_app_mode(parsed: &Args, stdin_is_tty: bool, stdout_is_tty: bool) -> AppMode {
     match parsed.mode {
-        Some(Mode::Rpc) => return AppMode::Rpc,
+        Some(Mode::Rpc | Mode::Acp) => return AppMode::Rpc,
         Some(Mode::Json) => return AppMode::Json,
         _ => {}
     }
@@ -906,7 +906,7 @@ pub async fn main(args: &[String], options: Option<&MainOptions>) -> anyhow::Res
         take_over_stdout();
     }
 
-    if parsed.mode == Some(Mode::Rpc) && !parsed.file_args.is_empty() {
+    if matches!(parsed.mode, Some(Mode::Rpc | Mode::Acp)) && !parsed.file_args.is_empty() {
         eprintln!("{}", chalk::red("Error: @file arguments are not supported in RPC mode"));
         exit(1);
     }
@@ -1309,7 +1309,11 @@ pub async fn main(args: &[String], options: Option<&MainOptions>) -> anyhow::Res
     match app_mode {
         AppMode::Rpc => {
             print_timings();
-            run_rpc_mode(runtime).await?;
+            if parsed.mode == Some(Mode::Acp) {
+                crate::modes::acp::run_acp_mode(runtime).await?;
+            } else {
+                run_rpc_mode(runtime).await?;
+            }
         }
         AppMode::Interactive => {
             // Install the app keybindings into pi-tui's global before any TUI component

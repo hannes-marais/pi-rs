@@ -25,6 +25,20 @@ cargo install --path crates/pi-coding-agent   # installs `pi` into ~/.cargo/bin
 Only the `pi` binary is built from `crates/pi-coding-agent`. Everything else is a library crate.
 HTTP goes through `reqwest` with rustls, so there is no OpenSSL dependency.
 
+## ACP and ACPIA
+
+`pi --mode acp` exposes an ACP v1 subset over stdio. One connection owns one
+session in the process working directory. It supports initialization, session
+creation, text prompts, cancellation, streamed text and tool events. Pi's own MCP
+configuration supplies remote servers; ACP-supplied MCP servers, ACP session
+loading, and non-text prompt blocks are not yet supported.
+
+IA clients can advertise `clientCapabilities._meta["ia.picode/rpc"] = true` to
+negotiate the ACPIA extension. `_ia/rpc` forwards Pi's existing commands, and
+`_ia/event` carries Pi-specific events, including extension UI. These events are
+not sent unless negotiated. Local Pi tools run in the local project; Calvin and
+AShell MCP tools operate on their authorized remote workspace.
+
 The release profile (root `Cargo.toml`) links with fat LTO and one codegen unit, strips symbols,
 and optimizes for size except for the hot crates (TUI renderer, JavaScript engine and runtime,
 regex, JSON, crypto, compression), which keep `opt-level = 3`. The link step takes several minutes

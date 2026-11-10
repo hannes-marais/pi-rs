@@ -17,6 +17,8 @@ pub enum Mode {
     Json,
     #[serde(rename = "rpc")]
     Rpc,
+    #[serde(rename = "acp")]
+    Acp,
 }
 
 impl Mode {
@@ -25,6 +27,7 @@ impl Mode {
             Self::Text => "text",
             Self::Json => "json",
             Self::Rpc => "rpc",
+            Self::Acp => "acp",
         }
     }
 }
@@ -199,9 +202,9 @@ pub fn parse_args(args: &[String]) -> Args {
             result.version = Some(true);
         } else if arg == "--mode" {
             match args.get(i + 1) {
-                None => result.diagnostics.push(error("--mode requires text, json, or rpc")),
+                None => result.diagnostics.push(error("--mode requires text, json, rpc, or acp")),
                 Some(mode) if mode.starts_with('-') => {
-                    result.diagnostics.push(error("--mode requires text, json, or rpc"))
+                    result.diagnostics.push(error("--mode requires text, json, rpc, or acp"))
                 }
                 Some(mode) => {
                     i += 1;
@@ -209,9 +212,10 @@ pub fn parse_args(args: &[String]) -> Args {
                         "text" => result.mode = Some(Mode::Text),
                         "json" => result.mode = Some(Mode::Json),
                         "rpc" => result.mode = Some(Mode::Rpc),
+                        "acp" => result.mode = Some(Mode::Acp),
                         _ => result
                             .diagnostics
-                            .push(error(format!("Invalid mode \"{mode}\". Valid values: text, json, rpc"))),
+                            .push(error(format!("Invalid mode \"{mode}\". Valid values: text, json, rpc, acp"))),
                     }
                 }
             }
@@ -458,7 +462,7 @@ pub fn help_text(extension_flags: Option<&[ExtensionFlag]>) -> String {
   --api-key <key>                API key (defaults to env vars)
   --system-prompt <text>         System prompt (default: coding assistant prompt)
   --append-system-prompt <text>  Append text or file contents to the system prompt (can be used multiple times)
-  --mode <mode>                  Output mode: text (default), json, or rpc
+  --mode <mode>                  Output mode: text (default), json, rpc, or acp (ia.picode/rpc)
   --print, -p                    Non-interactive mode: process prompt and exit
   --continue, -c                 Continue previous session
   --resume, -r                   Select a session to resume
@@ -745,7 +749,7 @@ mod tests {
     // Issue #9045
     #[test]
     fn mode_flag() {
-        for (mode, expected) in [("text", Mode::Text), ("json", Mode::Json), ("rpc", Mode::Rpc)] {
+        for (mode, expected) in [("text", Mode::Text), ("json", Mode::Json), ("rpc", Mode::Rpc), ("acp", Mode::Acp)] {
             let result = parse(&["--mode", mode]);
             assert_eq!(result.mode, Some(expected));
             assert!(result.diagnostics.is_empty());
@@ -756,19 +760,19 @@ mod tests {
             assert_eq!(result.version, Some(true));
             assert!(result.messages.is_empty());
             assert!(result.unknown_flags.is_empty());
-            assert_eq!(result.diagnostics, err(&format!("Invalid mode \"{mode}\". Valid values: text, json, rpc")));
+            assert_eq!(result.diagnostics, err(&format!("Invalid mode \"{mode}\". Valid values: text, json, rpc, acp")));
         }
         let result = parse(&["--mode"]);
         assert_eq!(result.mode, None);
         assert!(result.unknown_flags.is_empty());
-        assert_eq!(result.diagnostics, err("--mode requires text, json, or rpc"));
+        assert_eq!(result.diagnostics, err("--mode requires text, json, rpc, or acp"));
         let result = parse(&["--mode", "--version"]);
         assert_eq!(result.mode, None);
         assert_eq!(result.version, Some(true));
         assert!(result.unknown_flags.is_empty());
-        assert_eq!(result.diagnostics, err("--mode requires text, json, or rpc"));
+        assert_eq!(result.diagnostics, err("--mode requires text, json, rpc, or acp"));
         let result = parse(&["--mode", "json", "--mode", "yaml"]);
-        assert_eq!(result.diagnostics, err("Invalid mode \"yaml\". Valid values: text, json, rpc"));
+        assert_eq!(result.diagnostics, err("Invalid mode \"yaml\". Valid values: text, json, rpc, acp"));
     }
 
     #[test]
