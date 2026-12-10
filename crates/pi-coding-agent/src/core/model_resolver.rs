@@ -56,8 +56,8 @@ pub static DEFAULT_MODEL_PER_PROVIDER: LazyLock<IndexMap<String, String>> = Lazy
         ("xiaomi-token-plan-cn", "mimo-v2.6-pro"),
         ("xiaomi-token-plan-ams", "mimo-v2.6-pro"),
         ("xiaomi-token-plan-sgp", "mimo-v2.6-pro"),
-        ("ia", "huygens-q4-35b-a3b-zero-fp"),
-        ("wsplmsvr", "huygens-q4-35b-a3b-zero-fp"),
+        ("ia", "huygens"),
+        ("wsplmsvr", "huygens"),
     ]
     .into_iter()
     .map(|(provider, model)| (provider.to_string(), model.to_string()))

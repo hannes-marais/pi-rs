@@ -49,7 +49,7 @@ pub const WSPLMSVR_PROVIDER_ID: &str = "wsplmsvr";
 /// Default local `wsplmsvr` OpenAI-compatible base URL (`DEFAULT_WSPLM_PORT = 18400`).
 pub const DEFAULT_WSPLMSVR_BASE_URL: &str = "http://127.0.0.1:18400/v1";
 /// Default model ID served by `wsplmsvr` when Huygens Slot-0 is mounted.
-pub const DEFAULT_HUYGENS_MODEL_ID: &str = "huygens-q4-35b-a3b-zero-fp";
+pub const DEFAULT_HUYGENS_MODEL_ID: &str = "huygens";
 /// Default NetScale local DNS responder address (`UDP 127.0.0.1:53535`).
 pub const DEFAULT_NETSCALE_DNS_ADDR: &str = "127.0.0.1:53535";
 
@@ -400,15 +400,15 @@ fn chat_model(
 pub fn default_ia_models(provider_id: &str, base_url: &str) -> Vec<Model> {
     let base_url = normalize_wsplmsvr_base_url(base_url);
     vec![
+        chat_model(provider_id, DEFAULT_HUYGENS_MODEL_ID, "Huygens (Slot-0 Default)", &base_url, 32_768, 4_096),
         chat_model(
             provider_id,
-            DEFAULT_HUYGENS_MODEL_ID,
+            "huygens-q4-35b-a3b-zero-fp",
             "Huygens Q4 35B-A3B (Zero-FP)",
             &base_url,
             32_768,
             4_096,
         ),
-        chat_model(provider_id, "huygens", "Huygens (Slot-0 Default)", &base_url, 32_768, 4_096),
         chat_model(
             provider_id,
             "huygens-weebus",
@@ -436,6 +436,7 @@ pub fn default_ia_models(provider_id: &str, base_url: &str) -> Vec<Model> {
             4_096,
         ),
         chat_model(provider_id, "wsp-drk", "WSP DRK (.wcart Archetype)", &base_url, 32_768, 4_096),
+        chat_model(provider_id, "wsp-slm", "WSP-SLM (WSPSLM04)", &base_url, 8_192, 256),
         chat_model(
             provider_id,
             "wsp-slm-gen-wspslm04",
