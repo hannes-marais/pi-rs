@@ -81,7 +81,7 @@ pub mod known_api {
 
 /// Known provider identifiers (`KnownProvider`).
 pub mod known_provider {
-    pub const KNOWN_PROVIDERS: [&str; 42] = [
+    pub const KNOWN_PROVIDERS: [&str; 44] = [
         "amazon-bedrock",
         "ant-ling",
         "anthropic",
@@ -108,6 +108,7 @@ pub mod known_provider {
         "moonshotai",
         "moonshotai-cn",
         "huggingface",
+        "huygens",
         "fireworks",
         "together",
         "baseten",
@@ -120,6 +121,7 @@ pub mod known_provider {
         "qwen-token-plan",
         "qwen-token-plan-cn",
         "qwen-token-plan-individual",
+        "wsplmsvr",
         "xiaomi",
         "xiaomi-token-plan-cn",
         "xiaomi-token-plan-ams",
