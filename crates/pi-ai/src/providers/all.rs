@@ -8,7 +8,7 @@ use super::azure::azure_provider;
 use super::builtin::*;
 use super::cloudflare::{cloudflare_ai_gateway_provider, cloudflare_workers_ai_provider};
 use super::google_vertex::google_vertex_provider;
-pub use super::huygens::{huygens_provider, wsplmsvr_provider};
+pub use super::ia::{ia_provider, wsplmsvr_provider};
 use super::opencode::{opencode_go_provider, opencode_provider};
 use super::openrouter::openrouter_provider;
 pub use super::radius::radius_provider;
@@ -101,7 +101,7 @@ pub fn builtin_providers() -> Vec<Arc<dyn Provider>> {
         google_vertex_provider(),
         groq_provider(),
         huggingface_provider(),
-        huygens_provider(),
+        ia_provider(),
         kimi_coding_provider(),
         meta_provider(),
         minimax_provider(),

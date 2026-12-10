@@ -380,7 +380,7 @@ impl ModelRuntime {
         let providers: Vec<Arc<dyn Provider>> = pi_ai::providers::all::builtin_providers()
             .into_iter()
             .map(|provider| match provider.id() {
-                "radius" | "huygens" | "wsplmsvr" => provider,
+                "radius" | "ia" | "wsplmsvr" => provider,
                 // OpenRouter narrows the catalog to the models, limits and prices of the user's key.
                 "openrouter" => with_personalized_catalog(
                     provider,

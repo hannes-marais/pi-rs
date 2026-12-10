@@ -9,7 +9,7 @@ pub mod cloudflare;
 pub mod compat_schema;
 pub mod faux;
 pub mod google_vertex;
-pub mod huygens;
+pub mod ia;
 pub mod model_schema;
 pub mod opencode;
 pub mod openrouter;

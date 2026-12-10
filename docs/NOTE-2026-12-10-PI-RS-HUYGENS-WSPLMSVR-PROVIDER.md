@@ -1,10 +1,15 @@
 2026-12-10
+Updated: 2026-12-10
 
-# NOTE: First-Class `huygens` / `wsplmsvr` Provider in `pi-rs` (`vm-zr60`)
+# NOTE: First-Class `ia` / `wsplmsvr` Provider with NetScale DNS SRV Discovery in `pi-rs` (`vm-zr60`)
 
 ## Context & Objective
 
 Per operator direction (`vm-zr60`, project `zeta`), standardize interactive chat with IA's own models (`Huygens`, `Noether`, and mounted `.wcart` / archetype cartridges) on `pi-rs` instead of maintaining a separate ad-hoc `wsp chat` CLI.
+
+Following operator review:
+1. Renamed the canonical provider ID from `huygens` to `ia` (since `huygens` and `noether` are model families, not providers), keeping `wsplmsvr` as an alias.
+2. Added zero-dependency RFC 1035 UDP NetScale DNS SRV endpoint discovery (`NETSCALE_DNS_ADDR`, default `127.0.0.1:53535`, ~300ms timeout) so `pi --provider ia --model huygens` and `pi --provider ia --model noether` auto-discover their live NetScale endpoints without manual URL configuration.
 
 `wsplmsvr` (`/home/oumy/work/emgine/rust/wsp/src/bin/wsplmsvr.rs` + `openai_harness.rs`) exposes a standard OpenAI-compatible HTTP/1.1 + SSE API on default port `18400`:
 - `GET /v1/models` — lists mounted cortical backbones (`huygens-q4-35b-a3b-zero-fp`, `huygens-weebus`, `wsp-snn`, `wsp-ar-wspslm05`, `wsp-slm-gen-wspslm04`, `wsp-slm`) plus all mounted `.wcart` / archetype cartridges (`wsp-prism-lite`, `wsp-prism-authentic`, `wsp-drk`, etc.).
@@ -13,74 +18,55 @@ Per operator direction (`vm-zr60`, project `zeta`), standardize interactive chat
 ## Governing Principles
 
 - **EMgine Architecture Principles (`docs/ARCHITECTURE-PRINCIPLES.md`)**:
-  - **Principle 37** (track work before starting): `vm-zr60` moved to `in_progress` before implementation.
-  - **Principle 31 / 26 / 32** (fixer does not verify or close): implementation will be verified locally with `cargo test`, pushed, and transitioned to `--type verification --status open` for live target verification against `wolf1` `wsplmsvr`.
-  - **Principle 33** (shared Cargo target dir): use the repo's shared `target` directory, never isolated `/tmp` target dirs.
-  - **Principle 51 / 53** (own-stack compounding / LHLS): wire `wsplmsvr` cleanly into `pi-rs`'s standard `Provider` + `openai-completions` stack rather than duplicating transport or UI code.
-- **Operator QL Gateway Rule (`AGENTS.md`)**: No internal QL/service ACLs or required API keys — Calvin is the gateway. `huygens` / `wsplmsvr` must work without requiring any external vendor API key, and must not send a bogus `Authorization: Bearer <authenticated>` header when no key is explicitly configured.
+  - **Principle 37** (track work before starting): tracked under `vm-zr60`.
+  - **Principle 31 / 26 / 32** (fixer does not verify or close): verified locally with `cargo test` and CLI smoke test, pushed, and left in `verification` for live target verification against `wolf1` `wsplmsvr`.
+  - **Principle 33** (shared Cargo target dir): uses the repo's shared `target` directory.
+  - **Principle 51 / 53** (own-stack compounding / LHLS): wires IA's models and NetScale SRV discovery into `pi-rs`'s standard `Provider` + `openai-completions` stack with zero new crate dependencies.
+- **Operator QL Gateway Rule (`AGENTS.md`)**: No internal QL/service ACLs or required API keys — Calvin is the gateway. `ia` / `wsplmsvr` works without any external vendor API key and omits synthetic `Authorization` headers.
 
 ## Design
 
-1. **New provider module `crates/pi-ai/src/providers/huygens.rs`**:
-   - Primary provider ID `"huygens"` (`huygens_provider()`) and alias `"wsplmsvr"` (`wsplmsvr_provider()`).
-   - Default base URL: `http://127.0.0.1:18400/v1`, overridable via `HUYGENS_URL` or `WSPLMSVR_URL` (automatically normalized to end with `/v1`).
-   - Ambient no-key auth (`HuygensAuth` implementing `ApiKeyAuth`): always resolves without requiring an external API key, returning `AUTHENTICATED_MARKER` (unless an explicit key is supplied) and the resolved `base_url`.
-   - Default baseline model catalog:
-     - `huygens-q4-35b-a3b-zero-fp` (default)
-     - `huygens`
-     - `huygens-weebus`
-     - `noether`
-     - `noether-snn`
-     - `wsp-prism-lite`
-     - `wsp-prism-authentic`
-     - `wsp-drk`
-     - `wsp-slm-gen-wspslm04`
-   - Dynamic `refresh_models` against `GET {base_url}/models` to discover live models and mounted `.wcart` cartridges, merging them with baseline entries and degrading cleanly if the local server is offline.
-   - `HuygensStreams` wrapper around `openai_completions_api()`:
-     - Resolves `HUYGENS_URL` / `WSPLMSVR_URL` at request time.
-     - Injects optional `archetype` (from `options.extra["archetype"]` or `HUYGENS_ARCHETYPE` / `WSPLMSVR_ARCHETYPE` / `HUYGENS_CARTRIDGE` / `WSPLMSVR_CARTRIDGE`) and `session_id` into `/v1/chat/completions` payloads.
+1. **Provider module `crates/pi-ai/src/providers/ia.rs`**:
+   - Primary provider ID `"ia"` (`ia_provider()`) and alias `"wsplmsvr"` (`wsplmsvr_provider()`).
+   - **Per-model endpoint resolution order**:
+     1. Explicit environment variable override:
+        - `noether*` models: `NOETHER_URL` → `IA_LLM_URL` → `WSPLMSVR_URL`
+        - `huygens*` / other models: `HUYGENS_URL` → `IA_LLM_URL` → `WSPLMSVR_URL`
+     2. NetScale DNS SRV lookup (`NETSCALE_DNS_ADDR`, default `127.0.0.1:53535`, 300ms UDP timeout, immediate fallback on `ConnectionRefused`):
+        - `noether*`: `_https._tcp.noether.netscale.internal`, `_http._tcp.noether.netscale.internal`, `_https._tcp.ia-llm.netscale.internal`, `_http._tcp.ia-llm.netscale.internal`, `_http._tcp.wsplmsvr.netscale.internal`
+        - `huygens*` / default: `_https._tcp.huygens.netscale.internal`, `_http._tcp.huygens.netscale.internal`, `_https._tcp.ia-llm.netscale.internal`, `_http._tcp.ia-llm.netscale.internal`, `_http._tcp.wsplmsvr.netscale.internal`
+        - Selects lowest `priority`, highest `weight` SRV target and formats `https://<target>:<port>/v1` or `http://<target>:<port>/v1`.
+     3. Local fallback: `http://127.0.0.1:18400/v1`.
+   - Default baseline model catalog: `huygens-q4-35b-a3b-zero-fp` (default), `huygens`, `huygens-weebus`, `noether`, `noether-snn`, `wsp-prism-lite`, `wsp-prism-authentic`, `wsp-drk`, `wsp-slm-gen-wspslm04`.
+   - Dynamic `refresh_models` against `GET {base_url}/models` (using the same NetScale DNS SRV / env resolution) to discover live models and mounted `.wcart` cartridges, degrading cleanly when offline.
+   - `IaStreams` wrapper around `openai_completions_api()` applying per-model URL resolution and injecting optional `archetype` (`HUYGENS_ARCHETYPE` / `WSPLMSVR_ARCHETYPE` / `HUYGENS_CARTRIDGE` / `WSPLMSVR_CARTRIDGE` / `options.extra`) and `session_id`.
 2. **OpenAI Completions compatibility (`crates/pi-ai/src/api/openai_completions.rs`)**:
-   - Allow key-less requests for `"huygens"` and `"wsplmsvr"` in `get_client_api_key`.
-   - Omit `Authorization` header in `build_headers` when `api_key` is empty or `AUTHENTICATED_MARKER`.
-   - Recognize `"huygens"` / `"wsplmsvr"` in `detect_compat` (`supports_store: false`, `supports_developer_role: true`, `supports_reasoning_effort: false`, `supports_usage_in_streaming: true`).
+   - Allows keyless requests for `"ia"` and `"wsplmsvr"`, omits `Authorization` header when empty or `AUTHENTICATED_MARKER`, and sets `wsplmsvr`-friendly `ResolvedCompat` defaults (`supports_store: false`, `supports_developer_role: true`, `supports_reasoning_effort: false`, `supports_usage_in_streaming: true`).
 3. **Registry & CLI wiring**:
-   - Register `huygens_provider()` and `wsplmsvr_provider()` in `crates/pi-ai/src/providers/all.rs`, `crates/pi-ai/src/types.rs` (`KNOWN_PROVIDERS`), and `crates/pi-ai/src/env_api_keys.rs`.
-   - Bypass `pi.dev` remote catalog wrapping for `"huygens" | "wsplmsvr"` in `crates/pi-coding-agent/src/core/model_runtime.rs`.
-   - Register default model `"huygens-q4-35b-a3b-zero-fp"` for `"huygens"` and `"wsplmsvr"` in `DEFAULT_MODEL_PER_PROVIDER` (`crates/pi-coding-agent/src/core/model_resolver.rs`).
-
-## Risks & Assumptions
-
-- Existing tests in `pi-ai` and `pi-coding-agent` that check `get_available()` or `find_initial_model()` with no cloud API keys might observe `huygens` / `wsplmsvr` as available. We will run the full workspace `cargo test` suite to verify compatibility and adjust if any test assumes zero available providers in an empty environment.
-- Live `wolf1` `wsplmsvr` verification is out of scope for implementation commit and will be handed off in `vm-zr60` (`--type verification`).
-
-## Validation Plan
-
-1. Unit tests in `crates/pi-ai/src/providers/huygens.rs` and `crates/pi-ai/tests/huygens_provider.rs`:
-   - Provider registration (`huygens` and `wsplmsvr` in `builtin_models`).
-   - Base URL resolution & normalization (`WSPLMSVR_URL`, `HUYGENS_URL`, default `http://127.0.0.1:18400/v1`).
-   - `/v1/models` dynamic discovery parsing (including mounted `.wcart` cartridges).
-   - End-to-end mock HTTP server test verifying `/v1/chat/completions` request construction (no forced `Authorization` header, `archetype` & `session_id` injection) and SSE streaming response + usage parsing.
-2. Full `cargo test` across `/home/oumy/work/pi-rs`.
+   - Registered `ia_provider()` and `wsplmsvr_provider()` in `crates/pi-ai/src/providers/all.rs`, `crates/pi-ai/src/types.rs` (`KNOWN_PROVIDERS`), and `crates/pi-ai/src/env_api_keys.rs`.
+   - Bypassed `pi.dev` remote catalog wrapping for `"ia" | "wsplmsvr"` in `crates/pi-coding-agent/src/core/model_runtime.rs`.
+   - Registered default model `"huygens-q4-35b-a3b-zero-fp"` for `"ia"` and `"wsplmsvr"` in `DEFAULT_MODEL_PER_PROVIDER` (`crates/pi-coding-agent/src/core/model_resolver.rs`).
 
 ## Verification Results
 
 All local checks passed on 2026-12-10:
-- `cargo test -p pi-ai --test huygens_provider`: 3 passed, 0 failed (provider registration & keyless auth, mock `wsplmsvr` SSE streaming with no `Authorization` header + `archetype`/`session_id` forwarding, and live `/v1/models` `.wcart` cartridge discovery).
-- `cargo test -p pi-ai --lib providers::huygens`: 3 passed, 0 failed (URL normalization, env precedence, `/v1/models` parsing).
-- `cargo test -p pi-ai --no-fail-fast -- --test-threads=1`: full `pi-ai` suite passed (0 failures across all unit & integration tests, including `catalog`, `fidelity_audit`, `ts_ported` 258 passed).
-- `cargo test -p pi-coding-agent --test model_runtime --test model_registry --test virtual_models --test acp_mode`: all passed (41 + registry + 15 + acp_mode, 0 failures).
-- `cargo test -p pi-coding-agent --lib core::model_resolver` / `core::golden_config_tests` / `cli::args`: all passed (0 failures).
-- `cargo run -p pi-coding-agent --bin pi -- --list-models huygens`: exited 0 and listed all 9 `huygens` models + `wsplmsvr` alias entries without any external API key configured.
+- `cargo test -p pi-ai --test ia_provider`: 4 passed, 0 failed (`ia`/`wsplmsvr` registration & keyless auth + `"huygens"` removed as provider ID, mock `wsplmsvr` SSE streaming with no `Authorization` header + `archetype`/`session_id` forwarding, mock UDP NetScale DNS SRV per-model resolution + priority/weight sorting + instant offline fallback, and `/v1/models` `.wcart` discovery via NetScale SRV).
+- `cargo test -p pi-ai --lib providers::ia`: 3 passed, 0 failed (URL normalization, model-aware env precedence, `/v1/models` parsing).
+- `cargo test -p pi-ai -- --test-threads=1`: full `pi-ai` suite passed (0 failures).
+- `cargo test -p pi-coding-agent --test model_runtime --test model_registry --test virtual_models --test acp_mode`: all passed (0 failures).
+- `cargo test -p pi-coding-agent --lib core::model_resolver` and `core::golden_config_tests`: all passed (0 failures).
+- `cargo run -p pi-coding-agent --bin pi -- --list-models ia`: exited 0 and listed all 9 `ia` models (`huygens`, `huygens-q4-35b-a3b-zero-fp`, `huygens-weebus`, `noether`, `noether-snn`, `wsp-drk`, `wsp-prism-authentic`, `wsp-prism-lite`, `wsp-slm-gen-wspslm04`) without any API key configured.
 
 ## Usage
 
 ```sh
-# Chat with Huygens via local wsplmsvr (default http://127.0.0.1:18400/v1):
-pi --provider huygens --model huygens-q4-35b-a3b-zero-fp
+# Auto-discover Huygens or Noether via NetScale DNS SRV (127.0.0.1:53535) or local fallback (127.0.0.1:18400):
+pi --provider ia --model huygens
+pi --provider ia --model huygens-q4-35b-a3b-zero-fp
+pi --provider ia --model noether
 
-# Chat with Huygens / Noether / mounted .wcart cartridge on a remote wsplmsvr (e.g. wolf1):
-WSPLMSVR_URL=http://wolf1:18400 pi --provider huygens --model huygens-q4-35b-a3b-zero-fp
-WSPLMSVR_URL=http://wolf1:18400 pi --provider wsplmsvr --model noether
-WSPLMSVR_URL=http://wolf1:18400 HUYGENS_ARCHETYPE=wsp-prism-lite pi --provider huygens --model huygens
+# Explicit endpoint overrides or .wcart archetype selection:
+HUYGENS_URL=http://wolf1:18400 pi --provider ia --model huygens-q4-35b-a3b-zero-fp
+NOETHER_URL=http://wolf1:18401 pi --provider ia --model noether
+WSPLMSVR_URL=http://wolf1:18400 HUYGENS_ARCHETYPE=wsp-prism-lite pi --provider ia --model huygens
 ```
-

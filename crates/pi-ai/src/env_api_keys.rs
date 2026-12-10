@@ -125,7 +125,7 @@ pub fn get_env_api_key(provider: &str, env: Option<&ProviderEnv>) -> Option<Stri
     {
         return Some(AUTHENTICATED_MARKER.to_string());
     }
-    if provider == "huygens" || provider == "wsplmsvr" {
+    if provider == "ia" || provider == "wsplmsvr" {
         return Some(AUTHENTICATED_MARKER.to_string());
     }
     None

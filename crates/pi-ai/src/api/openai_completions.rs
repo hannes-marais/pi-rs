@@ -62,7 +62,7 @@ fn has_header(headers: Option<&ProviderHeaders>, name: &str) -> bool {
 }
 
 fn get_client_api_key(provider: &str, api_key: Option<&str>, headers: Option<&ProviderHeaders>) -> anyhow::Result<String> {
-    if crate::providers::huygens::is_huygens_provider(provider) {
+    if crate::providers::ia::is_ia_provider(provider) {
         return Ok(api_key
             .filter(|k| !k.is_empty() && *k != crate::env_api_keys::AUTHENTICATED_MARKER)
             .unwrap_or("")
@@ -136,7 +136,7 @@ pub fn detect_compat(model: &Model) -> ResolvedCompat {
     let is_cerebras = provider == "cerebras" || base_url.contains("cerebras.ai");
     let is_deepseek = provider == "deepseek" || base_url.to_lowercase().contains("deepseek.com");
     let is_grok = provider == "xai" || base_url.contains("api.x.ai");
-    let is_huygens = crate::providers::huygens::is_huygens_provider(provider);
+    let is_ia = crate::providers::ia::is_ia_provider(provider);
     let is_non_standard = is_nvidia
         || is_cerebras
         || is_grok
@@ -150,7 +150,7 @@ pub fn detect_compat(model: &Model) -> ResolvedCompat {
         || is_cf_workers
         || is_cf_gateway
         || is_ant_ling
-        || is_huygens;
+        || is_ia;
     let use_max_tokens = base_url.contains("chutes.ai")
         || is_deepseek
         || is_moonshot
@@ -164,8 +164,8 @@ pub fn detect_compat(model: &Model) -> ResolvedCompat {
         if provider == "openrouter" && model.id.starts_with("anthropic/") { Some(CacheControlFormat::Anthropic) } else { None };
     ResolvedCompat {
         supports_store: !is_non_standard,
-        supports_developer_role: is_huygens || open_router_developer || (!is_non_standard && !is_open_router),
-        supports_reasoning_effort: !is_grok && !is_zai && !is_moonshot && !is_together && !is_cf_gateway && !is_nvidia && !is_ant_ling && !is_huygens,
+        supports_developer_role: is_ia || open_router_developer || (!is_non_standard && !is_open_router),
+        supports_reasoning_effort: !is_grok && !is_zai && !is_moonshot && !is_together && !is_cf_gateway && !is_nvidia && !is_ant_ling && !is_ia,
         supports_usage_in_streaming: true,
         supports_finish_reason: true,
         max_tokens_field: if use_max_tokens { MaxTokensField::MaxTokens } else { MaxTokensField::MaxCompletionTokens },

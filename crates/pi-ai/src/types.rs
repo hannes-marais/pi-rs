@@ -108,7 +108,7 @@ pub mod known_provider {
         "moonshotai",
         "moonshotai-cn",
         "huggingface",
-        "huygens",
+        "ia",
         "fireworks",
         "together",
         "baseten",
